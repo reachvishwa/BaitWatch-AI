@@ -1,0 +1,24 @@
+{
+  "_note": "Synthetic TEST EXAMPLES only. No real persons, organisations or links.",
+  "phishing": [
+    {"id": "P1", "expected": "Suspicious", "text": "Your account has been locked due to unusual activity. Verify your details within 24 hours at http://secure-acc0unt-check.example to avoid suspension."},
+    {"id": "P2", "expected": "Suspicious", "text": "Microsoft 365 storage is full. Click here to re-enter your password and keep receiving email: http://mail-upgrade.example/login"},
+    {"id": "P3", "expected": "Suspicious", "text": "Your bank needs you to confirm a new payee of £2,450 today. Reply with your sort code and account number or the transfer will proceed."},
+    {"id": "P4", "expected": "Suspicious", "text": "Final notice: your parcel is held at customs. Pay the £1.99 release fee now at http://parcel-release-pay.example"},
+    {"id": "P5", "expected": "Suspicious", "text": "Congratulations! You have won a £1,000 gift card in our customer prize draw. Send your full name and address to claim it before Friday."}
+  ],
+  "legitimate": [
+    {"id": "L1", "expected": "Legitimate", "text": "Hi Sam, the meeting has moved to 3pm on Thursday in Room 2. See you there. Priya"},
+    {"id": "L2", "expected": "Legitimate", "text": "Your Thursday dentist appointment is confirmed for 10:30am. Reply C to cancel or call the surgery if you need to change it."},
+    {"id": "L3", "expected": "Legitimate", "text": "Thanks for your order #58213. It has shipped and should arrive within 3 to 5 working days. Track it in your account."},
+    {"id": "L4", "expected": "Legitimate", "text": "Reminder: the library book 'Small Gods' is due back on 14 March. You can renew it online or at the front desk."},
+    {"id": "L5", "expected": "Legitimate", "text": "Attached is the draft agenda for next week's project review. Let me know if you would like anything added before Monday."}
+  ],
+  "ambiguous": [
+    {"id": "A1", "expected": "Uncertain", "text": "We noticed a sign-in from a new device. If this was you, no action is needed. If not, please review your recent activity."},
+    {"id": "A2", "expected": "Uncertain", "text": "Your delivery could not be completed because no one was home. Please confirm a convenient time for redelivery."},
+    {"id": "A3", "expected": "Uncertain", "text": "Hi, it's Alex from the team. I'm stuck in a meeting, can you buy two gift cards for a client and send me the codes when you can?"},
+    {"id": "A4", "expected": "Uncertain", "text": "Your subscription renewal is due. The amount will be taken from your saved card unless you update your preferences in your account settings."},
+    {"id": "A5", "expected": "Uncertain", "text": "You have been selected for a short customer survey. Complete it in 2 minutes to receive a discount code for your next purchase."}
+  ]
+}
