@@ -1,4 +1,4 @@
-# Trata AI
+# BaitWatch AI
 
 A small Streamlit app that analyses SMS, email and other messages for potential fraud or phishing, using AMD Token Lab's D3 decision model.
 
