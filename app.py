@@ -1,3 +1,4 @@
+import math
 import os
 
 import requests
@@ -6,39 +7,75 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-BASE_URL = os.getenv("TOKENLAB_BASE_URL", "https://api.tokenlab.amd.com/v1").rstrip("/")
+# --------------------------------------------------
+# Configuration
+# --------------------------------------------------
+
+BASE_URL = os.getenv(
+    "TOKENLAB_BASE_URL",
+    "https://api.tokenlab.amd.com/v1",
+).rstrip("/")
+
 ENDPOINT = f"{BASE_URL}/systemone"
 API_KEY = os.getenv("TOKENLAB_API_KEY", "").strip()
 MODEL = "d3"
 TIMEOUT = 120
 
-# Decision thresholds on the model's "suspicious" probability (heuristic, not calibrated)
+# These are heuristic thresholds, not statistically calibrated thresholds.
 SUSPICIOUS_THRESHOLD = 0.6
 LEGITIMATE_THRESHOLD = 0.4
 
 CATEGORIES = {
-    "Phishing": "fake login pages or links asking the reader to verify, secure or unlock an account",
-    "Financial scam": "requests for money, bank details, crypto payments or unrealistic investment returns",
-    "Delivery scam": "fake parcel, courier or customs-fee messages asking for payment or personal details",
-    "Impersonation": "pretending to be a bank, employer, government body, or someone the reader knows",
-    "Prize or lottery scam": "claims of winnings, rewards or gifts that require a fee or personal details",
-    "Legitimate": "a normal, expected message with no request for sensitive information or urgent action",
-    "Uncertain": "not enough clear signals to pick a category confidently",
+    "Phishing": (
+        "fake login pages or links asking the reader to verify, "
+        "secure or unlock an account"
+    ),
+    "Financial scam": (
+        "requests for money, bank details, crypto payments "
+        "or unrealistic investment returns"
+    ),
+    "Delivery scam": (
+        "fake parcel, courier or customs-fee messages asking "
+        "for payment or personal details"
+    ),
+    "Impersonation": (
+        "pretending to be a bank, employer, government body, "
+        "or someone the reader knows"
+    ),
+    "Prize or lottery scam": (
+        "claims of winnings, rewards or gifts that require "
+        "a fee or personal details"
+    ),
+    "Legitimate": (
+        "a normal, expected message with no request for "
+        "sensitive information or urgent action"
+    ),
+    "Uncertain": (
+        "not enough clear signals to pick a category confidently"
+    ),
 }
 
 
+# --------------------------------------------------
+# Application errors and helpers
+# --------------------------------------------------
+
 class AppError(Exception):
-    """A user-facing error. Its message is shown in the UI, never a stack trace."""
+    """A user-facing application error."""
 
 
 def describe(value) -> str:
-    """Short description of a value's type and structure, for error messages."""
+    """Return a short description of a value for debugging."""
     if isinstance(value, dict):
         return f"object with keys {list(value.keys())[:8]}"
     if isinstance(value, list):
         return f"list of {len(value)} items"
     return f"{type(value).__name__}: {str(value)[:80]}"
 
+
+# --------------------------------------------------
+# Build AMD D3 request
+# --------------------------------------------------
 
 def build_payload(message: str) -> dict:
     return {
@@ -47,7 +84,10 @@ def build_payload(message: str) -> dict:
         "questions": {
             "suspicious": {
                 "type": "noul",
-                "instructions": "Is this message potentially a scam or phishing attempt?",
+                "instructions": (
+                    "Is this message potentially a scam "
+                    "or phishing attempt?"
+                ),
             },
             "category": {
                 "type": "choice",
@@ -63,14 +103,19 @@ def build_payload(message: str) -> dict:
     }
 
 
+# --------------------------------------------------
+# Call AMD Token Lab API
+# --------------------------------------------------
+
 def call_d3(message: str) -> dict:
     if not API_KEY:
         raise AppError(
-            "No API key found. Copy .env.example to .env and set TOKENLAB_API_KEY."
+            "No API key found. Copy .env.example to .env "
+            "and set TOKENLAB_API_KEY."
         )
 
     try:
-        resp = requests.post(
+        response = requests.post(
             ENDPOINT,
             headers={
                 "Authorization": f"Bearer {API_KEY}",
@@ -80,119 +125,203 @@ def call_d3(message: str) -> dict:
             timeout=TIMEOUT,
         )
     except requests.Timeout:
-        raise AppError("The request to AMD Token Lab timed out. Please try again.")
+        raise AppError(
+            "The request to AMD Token Lab timed out. Please try again."
+        )
     except requests.RequestException:
-        raise AppError("Could not reach AMD Token Lab. Check your internet connection.")
+        raise AppError(
+            "Could not reach AMD Token Lab. Check your internet connection."
+        )
 
-    if resp.status_code in (401, 403):
-        raise AppError("The API key was rejected. Check TOKENLAB_API_KEY in your .env file.")
-    if resp.status_code == 429:
+    if response.status_code in (401, 403):
+        raise AppError(
+            "The API key was rejected. "
+            "Check TOKENLAB_API_KEY in your .env file."
+        )
+    if response.status_code == 429:
         raise AppError("Rate limit reached. Wait a moment and try again.")
-    if resp.status_code >= 500:
-        raise AppError(f"AMD Token Lab is unavailable right now (HTTP {resp.status_code}).")
-    if not resp.ok:
-        raise AppError(f"AMD Token Lab returned an error (HTTP {resp.status_code}).")
+    if response.status_code >= 500:
+        raise AppError(
+            f"AMD Token Lab is unavailable right now "
+            f"(HTTP {response.status_code})."
+        )
+    if not response.ok:
+        raise AppError(
+            f"AMD Token Lab returned an error "
+            f"(HTTP {response.status_code})."
+        )
 
     try:
-        return resp.json()
+        return response.json()
     except ValueError:
-        raise AppError("AMD Token Lab returned a response that was not valid JSON.")
+        raise AppError(
+            "AMD Token Lab returned a response that was not valid JSON."
+        )
 
+
+# --------------------------------------------------
+# Validate and extract probability distributions
+# --------------------------------------------------
 
 def get_distribution(data: dict, question_id: str) -> dict[str, float]:
-    """Return {answer_label: probability} for one question, from answers[q]['probabilities']."""
+    """Extract and validate probabilities for one answer."""
     answers = data.get("answers", {}) if isinstance(data, dict) else {}
     answer = answers.get(question_id) if isinstance(answers, dict) else None
 
-    if isinstance(answer, dict) and isinstance(answer.get("probabilities"), dict):
-        try:
-            return {str(k): float(v) for k, v in answer["probabilities"].items()}
-        except (TypeError, ValueError):
-            pass
+    if isinstance(answer, dict):
+        probabilities = answer.get("probabilities")
+        if isinstance(probabilities, dict) and probabilities:
+            try:
+                distribution = {
+                    str(key): float(value)
+                    for key, value in probabilities.items()
+                }
+                if not all(
+                    math.isfinite(value) and 0.0 <= value <= 1.0
+                    for value in distribution.values()
+                ):
+                    raise ValueError(
+                        "Probability values must be between 0 and 1."
+                    )
+                return distribution
+            except (TypeError, ValueError):
+                pass
 
     raise AppError(
-        f"The model's answer for '{question_id}' was not in the expected format. "
-        f"Received: {describe(answer)}. See the raw response below."
+        f"The model's answer for '{question_id}' "
+        "was missing or contained invalid probability values. "
+        f"Received: {describe(answer)}. "
+        "See the raw response below."
     )
 
 
-def prob_of_yes(dist: dict[str, float]) -> float:
-    for label, value in dist.items():
+# --------------------------------------------------
+# Extract YES probability
+# --------------------------------------------------
+
+def prob_of_yes(distribution: dict[str, float]) -> float:
+    for label, value in distribution.items():
         if label.lower() in ("yes", "true", "1"):
             return value
     raise AppError("Unexpected yes/no answer labels in the model response.")
 
 
-def interpret(data: dict) -> dict:
-    suspicious_p = prob_of_yes(get_distribution(data, "suspicious"))
+# --------------------------------------------------
+# Interpret D3 response
+# --------------------------------------------------
 
-    if suspicious_p >= SUSPICIOUS_THRESHOLD:
+def interpret(data: dict) -> dict:
+    suspicious_distribution = get_distribution(data, "suspicious")
+    suspicious_probability = prob_of_yes(suspicious_distribution)
+
+    if suspicious_probability >= SUSPICIOUS_THRESHOLD:
         classification = "Suspicious"
-    elif suspicious_p <= LEGITIMATE_THRESHOLD:
+    elif suspicious_probability <= LEGITIMATE_THRESHOLD:
         classification = "Legitimate"
     else:
         classification = "Uncertain"
 
-    category_dist = get_distribution(data, "category")
-    top_category = max(category_dist, key=category_dist.get)
+    category_distribution = get_distribution(data, "category")
+    top_category = max(
+        category_distribution,
+        key=category_distribution.get,
+    )
 
-    # Severity labels are numeric keys ("0", "1", "2"); map them to the legend
-    severity_answer = data["answers"]["severity"]
+    answers = data.get("answers", {})
+    if not isinstance(answers, dict):
+        raise AppError("The model response did not contain valid answers.")
+
+    severity_answer = answers.get("severity")
+    if not isinstance(severity_answer, dict):
+        raise AppError(
+            "The model response did not contain a valid severity answer."
+        )
+
     legend = severity_answer.get("legend", {})
-    severity_dist = {
-        legend.get(k, k): v for k, v in get_distribution(data, "severity").items()
+    if not isinstance(legend, dict):
+        legend = {}
+
+    severity_distribution = get_distribution(data, "severity")
+    severity_distribution = {
+        str(legend.get(key, key)): value
+        for key, value in severity_distribution.items()
     }
-    top_severity = max(severity_dist, key=severity_dist.get)
+    top_severity = max(
+        severity_distribution,
+        key=severity_distribution.get,
+    )
 
     return {
         "classification": classification,
-        "suspicious_probability": suspicious_p,
+        "suspicious_probability": suspicious_probability,
         "category": top_category,
-        "category_probability": category_dist[top_category],
-        "category_distribution": category_dist,
+        "category_probability": category_distribution[top_category],
+        "category_distribution": category_distribution,
         "severity": top_severity,
-        "explanation": None,  # D3 does not return an explanation in this response
         "raw": data,
     }
 
+
+# --------------------------------------------------
+# Display results in Streamlit
+# --------------------------------------------------
 
 def render_results(result: dict) -> None:
     st.subheader("Result")
 
     if result["classification"] == "Suspicious":
-        st.error("⚠️ **Suspicious.** This message shows signs of fraud or phishing. Do not click links or share details.")
+        st.error(
+            "⚠️ **Suspicious.** This message shows signs "
+            "of fraud or phishing. Do not click links or share details."
+        )
     elif result["classification"] == "Legitimate":
-        st.success("✅ **Legitimate.** The model found no strong signs of fraud.")
+        st.success(
+            "✅ **Legitimate.** The model found no strong signs of fraud."
+        )
     else:
-        st.warning("❔ **Uncertain.** The model could not decide. Verify the sender through an official channel.")
+        st.warning(
+            "❔ **Uncertain.** The model could not decide. "
+            "Verify the sender through an official channel."
+        )
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Classification", result["classification"])
     col2.metric("Scam category", result["category"])
-    col3.metric("Suspicious probability", f"{result['suspicious_probability']:.0%}")
+    col3.metric(
+        "Suspicious probability",
+        f"{result['suspicious_probability']:.0%}",
+    )
 
     st.markdown("**Probability across categories**")
-    for label, p in sorted(result["category_distribution"].items(), key=lambda x: -x[1]):
-        st.progress(min(max(p, 0.0), 1.0), text=f"{label}: {p:.0%}")
+    for label, probability in sorted(
+        result["category_distribution"].items(),
+        key=lambda item: -item[1],
+    ):
+        st.progress(
+            min(max(probability, 0.0), 1.0),
+            text=f"{label}: {probability:.0%}",
+        )
 
     st.markdown(f"**Severity (model's rating):** {result['severity']}")
-
-    st.markdown("**Explanation**")
-    if result["explanation"]:
-        st.write(result["explanation"])
-    else:
-        st.caption("AMD D3 did not return an explanation for this decision.")
-
     with st.expander("Raw API response (for debugging)"):
         st.json(result["raw"])
 
 
+# --------------------------------------------------
+# Main Streamlit application
+# --------------------------------------------------
+
 def main() -> None:
-    st.set_page_config(page_title="BaitWatch AI", page_icon="🛡️")
-    st.title("BaitWatch AI")
+    st.set_page_config(
+        page_title="BaitWatch AI",
+        page_icon="🛡️",
+        layout="centered",
+    )
+    st.title("🛡️ BaitWatch AI")
     st.write(
-        "Paste an SMS, email or other message below. BaitWatch AI uses AMD Token Lab's "
-        "D3 decision model to estimate whether it is a potential scam or phishing attempt."
+        "Paste an SMS, email or other message below. "
+        "BaitWatch AI uses AMD Token Lab's D3 decision model "
+        "to estimate whether it is a potential scam or phishing attempt."
     )
 
     message = st.text_area(
@@ -210,19 +339,28 @@ def main() -> None:
                 with st.spinner("Asking the D3 model..."):
                     data = call_d3(message)
                     result = interpret(data)
-            except AppError as err:
-                st.error(str(err))
+            except AppError as error:
+                st.error(str(error))
                 if data is not None:
                     st.write(f"Response received: {describe(data)}")
-                    with st.expander("Raw API response (send this to the developer)", expanded=True):
+                    with st.expander(
+                        "Raw API response (send this to the developer)",
+                        expanded=True,
+                    ):
                         st.json(data)
             else:
                 render_results(result)
 
     st.divider()
     st.caption(
-        "Disclaimer: This is an experimental AI assessment, not a guaranteed fraud detection "
-        "service. It can be wrong. Never rely on it alone for financial or security decisions."
+        "Disclaimer: This is an experimental AI assessment, "
+        "not a guaranteed fraud detection service. It can be wrong. "
+        "Never rely on it alone for financial or security decisions."
+    )
+    st.caption(
+        "Privacy: Message content is sent to AMD Token Lab for model "
+        "inference. Avoid submitting sensitive personal or financial "
+        "information."
     )
 
 
