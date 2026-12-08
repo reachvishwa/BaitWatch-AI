@@ -1,5 +1,5 @@
 @echo off
-title Trata AI
+BaitWatch AI
 
 cd /d "%~dp0"
 
@@ -39,7 +39,7 @@ if not exist ".env" (
 )
 
 echo.
-echo Starting Trata AI AI. Your browser should open automatically.
+echo Starting BaitWatch AIF. Your browser should open automatically.
 echo Press Ctrl+C in this window to stop the app.
 echo.
 streamlit run app.py
