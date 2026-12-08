@@ -125,12 +125,14 @@ Impersonation
 Prize or lottery scam
 Legitimate
 Uncertain
+
 6. Example Application Results
 Screenshots of the working application will be included here.
 
 Suspicious Message Assessment
 Legitimate Message Assessment
 Uncertain Message Assessment
+
 7. Installation and Configuration
 Prerequisites
 Python 3
@@ -160,13 +162,11 @@ Never commit your actual .env file or API credentials.
 
 Launch the application
 streamlit run app.py
+
 8. Testing and Evaluation
 A collection of 15 synthetic messages is provided in test_messages.json.
-
 The dataset contains examples with expected classifications to support initial functional testing.
-
 The messages can be submitted individually through the application and the model’s predictions compared against the expected labels.
-
 Formal model accuracy, precision, recall and probability calibration have not yet been established.
 
 9. Security, Privacy and Responsible Use
@@ -186,14 +186,15 @@ Classification thresholds are heuristic rather than calibrated.
 Probability values depend on the inference API response.
 The application relies on external AMD Token Lab availability.
 The application is a prototype and is not designed as a production security control.
-11. Future Enhancements
-Potential future improvements include:
 
+12. Future Enhancements
+Potential future improvements include:
 Larger labelled scam and legitimate message evaluation datasets.
 Formal model performance evaluation.
 Improved explanation of classification results.
 Additional adversarial and sophisticated phishing test cases.
 Further exploration of AI-assisted security assessment.
+
 12. Project Information
 Project: BaitWatch AI
 Category: AI Security / Fraud Detection / Decision Intelligence
