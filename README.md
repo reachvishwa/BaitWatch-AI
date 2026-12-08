@@ -21,6 +21,20 @@ Scam category: Identifies the most likely category of the communication.
 Severity: Assesses the potential severity of the fraudulent activity.
 The application presents the resulting classifications and probability distributions where provided by the inference API.
 
+## 🎬 Demo Videos
+
+Watch BaitWatch AI analyse different types of messages through these demonstrations:
+
+| Demo | Description |
+|---|---|
+| [Impersonation Scam](https://github.com/reachvishwa/BaitWatch-AI/blob/main/Demo_Videos/BaitWatch%20AI%20Impersonation.mp4) | Detecting messages that impersonate trusted organisations or individuals. |
+| [Legitimate Message](https://github.com/reachvishwa/BaitWatch-AI/blob/main/Demo_Videos/BaitWatch%20AI%20Legitimate%20message.mp4) | Analysing a genuine message. |
+| [Uncertain Message](https://github.com/reachvishwa/BaitWatch-AI/blob/main/Demo_Videos/BaitWatch%20AI%20Uncertain.mp4) | Demonstrating how the application handles ambiguous messages. |
+| [Lottery Scam](https://github.com/reachvishwa/BaitWatch-AI/blob/main/Demo_Videos/BaitWatch%20AI%20Lottery%20Scam.mp4) | Identifying suspicious lottery and prize-related messages. |
+
+*These demonstrations use the BaitWatch AI interface and illustrate its experimental message-analysis capabilities.*
+
+
 2. Key Features
 Analyse SMS messages, emails and arbitrary text.
 Three-way classification: Suspicious, Legitimate or Uncertain.
